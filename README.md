@@ -1,72 +1,57 @@
-# Dataset Contents
+# Distributionally Fair Allocation of Power Curtailment
 
-The following CSV files contain the necessary data to replicate the case study described in the paper **Irusta, E.R., Morales, J.M., "Distributionally Fair Peer-to-Peer Electricity Trading", 2026**.
+Replication package for the manuscript by Estibalitz Ruiz Irusta and Juan Miguel Morales.
 
-## Seasons
+## Organization
 
-Two representative days are provided, corresponding to the **summer** and **winter** seasons.
+- `inputs/Main/`: baseline case (75% smart inverters, legacy power factor 0.90).
+- `inputs/Appendix/Sensitivity/`: technical sensitivity configurations and archived realizations.
+- `src/`: optimization models, shared functions, evaluation and appendix scripts.
+- `outputs/`: generated results, organized into `Main/` and `Appendix/`.
+- `Paths.jl`: input and output directories, relative to the package by default.
 
-`<season> ::= "summer" | "winter"`
+Each input set contains five CSV files: nodal baseline injections, smart and legacy PV profiles, and smart and legacy export tariffs. The simulations use fixed inputs rather than regenerating randomized data.
 
-Accordingly, each dataset is available in two versions, one for each season.
+The Appendix C inputs are organized by smart-inverter share, legacy power factor and realization, for example:
 
-## CSV File Description
+```text
+inputs/Appendix/Sensitivity/Smart0.20_PF0.90/seed1234/Inputs/
+```
 
-### `<season>_loads.csv`
+Each `Inputs/` directory contains the five CSVs for that realization. The five smart shares (0.20–1.00), five power factors (0.80–1.00) and 20 realization identifiers (1234–1253) define the experiment. CSVs directly inside a configuration directory represent a single illustrative input set; the Monte Carlo experiment reads the per-realization directories.
 
-The file contains active (`kW`) and reactive (`kVAr`) power profiles of all agents in the energy community, in `15-minute` resolution.
+## Software
 
-Each column reports:
-- `node`
-- `agent ID`
-- `agent type`
+The original experiments used Julia 1.11.5 and Gurobi 12.0.2. A valid Gurobi license is required. From the package directory, install the Julia dependencies once:
 
-For passive peers, the reported active and reactive power profiles already incorporate:
-- the applied export limits
-- reactive power control rules
+```sh
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```
 
-Conversely, for active peers with PV surplus, the reactive power column is left empty for those time intervals in which the peer is exporting power. This is because the reactive power of active sellers is not fixed in advance and is instead a variable to be determined later by the optimization model.
+## Running the experiments
 
-### `<season>_bids.csv`
+**Section 4 — Main results**
 
-The file contains the bids (`euro/kWh`) of active peers.
+```sh
+julia --project=. Run_main.jl
+```
 
-- For selling peers, it represents their minimum acceptable price.
-- For buying peers, it represents their maximum willingness to pay.
+Runs the utilitarian, equality, individual, mean-based and Wasserstein-based models, followed by evaluation and numerical tables. Results are saved in `outputs/Main/`.
 
-Each column reports:
-- `node`
-- `agent ID`
-- `agent type`
+**Appendix B — Direct global nonconvex optimization benchmark**
 
-### `<season>_inverters.csv`
+```sh
+julia --project=. Run_exact.jl
+```
 
-The file contains inverters’ apparent power rating (`kVA`) for agents equipped with PV.
+Run after the main analysis. Compares 12 instances with the alternating algorithm, with a 3,600-second limit per instance. Results are saved in `outputs/Appendix/Exact/`, including `batch_results.csv`, `selected_intervals.csv` and `summary_by_epsilon.csv`. Completed cases are skipped on subsequent runs.
 
-Each column reports:
-- `node`
-- `agent ID`
-- `agent type`
+**Appendix C — Technical sensitivity analysis**
 
-## Column Name Definition
+```sh
+julia --project=. Run_sensitivity.jl
+```
 
-Column names follow a general structure that identifies, in order:
-1. the network connection point
-2. the agent ID
-3. the agent type (`passive` or `active`)
-4. the quantity reported in the column
+Runs the utilitarian and equality models for each archived realization and produces the appendix figures. Results are saved in `outputs/Appendix/Sensitivity/`.
 
-`<column-name> ::= "N" <node> "_ID" <agent-number> "_" <type> "_" <information>`
-
-where:
-
-- `<node> ::= <positive-integer>`
-- `<agent-number> ::= <positive-integer>`
-- `<type> ::= "P" | "A"`
-- `<information> ::= "P(kW)" | "Q(kVAr)" | "bid(euro/kWh)" | "S(kVA)"`
-
-## Example
-
-`N2_ID4_A_P(kW)`
-
-This refers to the active power profile of active peer `4` connected at node `2`.
+Appendix A contains analytical proofs and requires no computation. Solver runtimes and time-limited solutions may vary with hardware and solver versions.
